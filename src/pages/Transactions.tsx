@@ -1,4 +1,3 @@
-
 import { useEffect, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
 import { Trash2, ArrowLeftRight } from 'lucide-react'
@@ -7,6 +6,7 @@ import { formatINR } from '../lib/format'
 import LoadingAnimation from '../components/Loader.tsx'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+
 type Transaction = {
   id: string
   user_id: string
@@ -18,10 +18,43 @@ type Transaction = {
   notes: string | null
 }
 
+type DateRangeOption = '1m' | '3m' | '6m' | 'custom'
+
 const categories = [
   'Food', 'Travel', 'Shopping', 'Education',
   'Bills', 'Entertainment', 'Salary', 'Other',
 ]
+
+function getLocalDateString(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
+function getDateMonthsAgo(months: number) {
+  const today = new Date()
+  const day = today.getDate()
+
+  const targetMonth = today.getMonth() - months
+  const targetYear = today.getFullYear() + Math.floor(targetMonth / 12)
+  const normalizedMonth = ((targetMonth % 12) + 12) % 12
+
+  const lastDayOfMonth = new Date(
+    targetYear,
+    normalizedMonth + 1,
+    0
+  ).getDate()
+
+  const result = new Date(
+    targetYear,
+    normalizedMonth,
+    Math.min(day, lastDayOfMonth)
+  )
+
+  return getLocalDateString(result)
+}
 
 export default function Transactions() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -36,6 +69,11 @@ export default function Transactions() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+
+  // Statement date range
+  const [dateRange, setDateRange] = useState<DateRangeOption>('1m')
+  const [customStartDate, setCustomStartDate] = useState('')
+  const [customEndDate, setCustomEndDate] = useState('')
 
   async function loadTransactions() {
     setLoading(true)
@@ -62,6 +100,7 @@ export default function Transactions() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setMessage('')
+
     const rupees = Number(amount)
     const paise = Math.round(rupees * 100)
 
@@ -128,11 +167,56 @@ export default function Transactions() {
     )
     setMessage('Transaction deleted.')
   }
+
+  // Get transactions for the selected date range
+  function getFilteredTransactions() {
+    const today = getLocalDateString(new Date())
+
+    let startDate = ''
+    let endDate = today
+
+    if (dateRange === '1m') {
+      startDate = getDateMonthsAgo(1)
+    } else if (dateRange === '3m') {
+      startDate = getDateMonthsAgo(3)
+    } else if (dateRange === '6m') {
+      startDate = getDateMonthsAgo(6)
+    } else if (dateRange === 'custom') {
+      startDate = customStartDate
+      endDate = customEndDate
+
+      if (!startDate || !endDate || startDate > endDate) {
+        return []
+      }
+    }
+
+    return transactions.filter(transaction =>
+      transaction.transaction_date >= startDate &&
+      transaction.transaction_date <= endDate
+    )
+  }
+
+  function getDateRangeLabel() {
+    if (dateRange === '1m') return 'Last 1 Month'
+    if (dateRange === '3m') return 'Last 3 Months'
+    if (dateRange === '6m') return 'Last 6 Months'
+
+    if (customStartDate && customEndDate) {
+      return `${customStartDate} to ${customEndDate}`
+    }
+
+    return 'Custom Date Range'
+  }
+
   function downloadTransactionsPDF() {
-    if (transactions.length === 0) {
-      setMessage('No transactions available to export.')
+    const filteredTransactions = getFilteredTransactions()
+
+    if (filteredTransactions.length === 0) {
+      setMessage('No transactions found for the selected date range.')
       return
     }
+
+    setMessage('')
 
     const doc = new jsPDF()
 
@@ -142,11 +226,11 @@ export default function Transactions() {
         maximumFractionDigits: 2,
       })}`
 
-    const income = transactions
+    const income = filteredTransactions
       .filter(transaction => transaction.type === 'income')
       .reduce((sum, transaction) => sum + Number(transaction.amount_paise), 0)
 
-    const expenses = transactions
+    const expenses = filteredTransactions
       .filter(transaction => transaction.type === 'expense')
       .reduce((sum, transaction) => sum + Number(transaction.amount_paise), 0)
 
@@ -157,16 +241,17 @@ export default function Transactions() {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(11)
     doc.text(`Generated: ${new Date().toLocaleDateString('en-IN')}`, 14, 30)
-    doc.text(`Total Income: ${formatPDFMoney(income)}`, 14, 40)
-    doc.text(`Total Expenses: ${formatPDFMoney(expenses)}`, 14, 48)
-    doc.text(`Net Balance: ${formatPDFMoney(income - expenses)}`, 14, 56)
-    doc.text(`Total Transactions: ${transactions.length}`, 14, 64)
+    doc.text(`Period: ${getDateRangeLabel()}`, 14, 38)
+    doc.text(`Total Income: ${formatPDFMoney(income)}`, 14, 48)
+    doc.text(`Total Expenses: ${formatPDFMoney(expenses)}`, 14, 56)
+    doc.text(`Net Balance: ${formatPDFMoney(income - expenses)}`, 14, 64)
+    doc.text(`Total Transactions: ${filteredTransactions.length}`, 14, 72)
 
     autoTable(doc, {
-      startY: 72,
+      startY: 80,
       margin: { left: 14, right: 14 },
       head: [['Date', 'Title', 'Type', 'Category', 'Amount']],
-      body: transactions.map(transaction => [
+      body: filteredTransactions.map(transaction => [
         transaction.transaction_date || 'No date',
         transaction.title || '',
         transaction.type,
@@ -203,75 +288,135 @@ export default function Transactions() {
       },
     })
 
-    doc.save(`spendwise-transactions-${new Date().toISOString().slice(0, 10)}.pdf`)
+    doc.save(
+      `spendwise-transactions-${dateRange}-${new Date().toISOString().slice(0, 10)}.pdf`
+    )
   }
+
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-6">
-      <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="break-words font-display text-xl font-semibold sm:text-2xl">
           Transactions
         </h1>
-        <button
-          type="button"
-          className="install-btn"
-          aria-label="Download transactions report as PDF"
-          title="Download transactions report as PDF"
-          onClick={downloadTransactionsPDF}
-          disabled={loading || transactions.length === 0}
-        >
-          <svg
-            className="install-btn__svg"
-            viewBox="0 0 100 100"
-            aria-hidden="true"
-          >
-            <defs>
-              <mask id="install-mask">
-                <circle
-                  className="install-btn__mask-circle"
-                  cx="50"
-                  cy="50"
-                  r="42"
-                  strokeDasharray="39.2 13.6"
-                  strokeLinecap="round"
-                />
-              </mask>
-            </defs>
 
-            <circle
-              className="install-btn__track"
-              cx="50"
-              cy="50"
-              r="42"
-              strokeDasharray="39.2 13.6"
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Statement date range"
+            value={dateRange}
+            onChange={e => {
+              setDateRange(e.target.value as DateRangeOption)
+              setMessage('')
+            }}
+            className="rounded-xl border border-line/10 bg-base px-3 py-2.5 text-sm text-ink"
+          >
+            <option value="1m">Last 1 Month</option>
+            <option value="3m">Last 3 Months</option>
+            <option value="6m">Last 6 Months</option>
+            <option value="custom">Custom Date Range</option>
+          </select>
+
+          <button
+            type="button"
+            className="install-btn"
+            aria-label="Download transactions report as PDF"
+            title="Download transactions report as PDF"
+            onClick={downloadTransactionsPDF}
+            disabled={loading || transactions.length === 0}
+          >
+            <svg
+              className="install-btn__svg"
+              viewBox="0 0 100 100"
+              aria-hidden="true"
+            >
+              <defs>
+                <mask id="install-mask">
+                  <circle
+                    className="install-btn__mask-circle"
+                    cx="50"
+                    cy="50"
+                    r="42"
+                    strokeDasharray="39.2 13.6"
+                    strokeLinecap="round"
+                  />
+                </mask>
+              </defs>
+
+              <circle
+                className="install-btn__track"
+                cx="50"
+                cy="50"
+                r="42"
+                strokeDasharray="39.2 13.6"
+                strokeLinecap="round"
+              />
+
+              <circle
+                className="install-btn__fill"
+                cx="50"
+                cy="50"
+                r="42"
+                mask="url(#install-mask)"
+              />
+            </svg>
+
+            <svg
+              className="install-btn__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
               strokeLinecap="round"
-            />
-
-            <circle
-              className="install-btn__fill"
-              cx="50"
-              cy="50"
-              r="42"
-              mask="url(#install-mask)"
-            />
-          </svg>
-
-          <svg
-            className="install-btn__icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-        </button>
-
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 a-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </button>
+        </div>
       </div>
+
+      {dateRange === 'custom' && (
+        <div className="glass flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-end sm:p-5">
+          <div className="w-full">
+            <label htmlFor="statement-start-date" className="mb-1 block text-sm text-mute">
+              From date
+            </label>
+            <input
+              id="statement-start-date"
+              type="date"
+              value={customStartDate}
+              max={customEndDate || getLocalDateString(new Date())}
+              onChange={e => {
+                setCustomStartDate(e.target.value)
+                setMessage('')
+              }}
+              className="w-full rounded-xl border border-line/10 bg-base p-3 text-ink"
+            />
+          </div>
+
+          <div className="w-full">
+            <label htmlFor="statement-end-date" className="mb-1 block text-sm text-mute">
+              To date
+            </label>
+            <input
+              id="statement-end-date"
+              type="date"
+              value={customEndDate}
+              min={customStartDate || undefined}
+              max={getLocalDateString(new Date())}
+              onChange={e => {
+                setCustomEndDate(e.target.value)
+                setMessage('')
+              }}
+              className="w-full rounded-xl border border-line/10 bg-base p-3 text-ink"
+            />
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <motion.section
           className="glass min-w-0 rounded-2xl p-4 sm:p-6"
@@ -398,7 +543,7 @@ export default function Transactions() {
           </h2>
 
           {loading ? (
-            <div className=" flex min-h-[60vh] items-center justify-center">
+            <div className="flex min-h-[60vh] items-center justify-center">
               <LoadingAnimation />
             </div>
           ) : transactions.length === 0 ? (
@@ -450,6 +595,6 @@ export default function Transactions() {
           )}
         </section>
       </div>
-    </div >
+    </div>
   )
 }

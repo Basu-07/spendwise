@@ -4,7 +4,6 @@ import {
   Wallet,
   TrendingUp,
   TrendingDown,
-  PiggyBank,
   Inbox,
   ArrowRight,
   Plus,
@@ -30,14 +29,12 @@ type Totals = {
   balance: number
   income: number
   expenses: number
-  savings: number
 }
 
 const initialTotals: Totals = {
   balance: 0,
   income: 0,
   expenses: 0,
-  savings: 0,
 }
 
 function AnimatedAmount({ value }: { value: number }) {
@@ -130,7 +127,6 @@ export default function Dashboard() {
       balance: balancePaise,
       income: incomePaise,
       expenses: expensePaise,
-      savings: balancePaise,
     })
 
     setLoading(false)
@@ -164,14 +160,6 @@ export default function Dashboard() {
       iconColor: 'text-rose-600 dark:text-rose-400',
       iconBg: 'bg-rose-500/10',
       description: 'Money spent',
-    },
-    {
-      label: 'Available savings',
-      value: totals.savings,
-      icon: PiggyBank,
-      iconColor: 'text-violet-600 dark:text-violet-400',
-      iconBg: 'bg-violet-500/10',
-      description: 'Balance after expenses',
     },
   ]
 
@@ -260,7 +248,7 @@ export default function Dashboard() {
           hidden: {},
           visible: { transition: { staggerChildren: 0.1 } },
         }}
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3"
       >
         {cards.map(({ label, value, icon: Icon, iconColor, iconBg, description }, i) => (
           <motion.article
@@ -292,9 +280,9 @@ export default function Dashboard() {
             <div className="relative mt-5 h-1 overflow-hidden rounded-full bg-line/5">
               <motion.div
                 initial={{ width: 0 }}
-                animate={{ width: `${loading ? 0 : i === 0 ? Math.min(Math.abs(value) / Math.max(totals.income, 1) * 100, 100) : i === 1 ? 100 : i === 2 ? incomePercent : 65}%` }}
+                animate={{ width: `${loading ? 0 : i === 0 ? Math.min(Math.abs(value) / Math.max(totals.income, 1) * 100, 100) : i === 1 ? 100 : incomePercent}%` }}
                 transition={{ duration: 1, delay: 0.2 + i * 0.12 }}
-                className={`h-full rounded-full ${i === 0 ? 'bg-[#F97316]' : i === 1 ? 'bg-emerald-500/100' : i === 2 ? 'bg-rose-500/100' : 'bg-violet-500/100'}`}
+                className={`h-full rounded-full ${i === 0 ? 'bg-[#F97316]' : i === 1 ? 'bg-emerald-500/100' : 'bg-rose-500/100'}`}
               />
             </div>
           </motion.article>
