@@ -11,13 +11,17 @@ import Analytics from './pages/Analytics'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
 import AdminDashboard from './pages/AdminDashboard'
-import VerifyOtp from './pages/VerifyOtp'
+import AuthCallback from './pages/AuthCallback'
+
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+
+      <Route path="/auth/callback" element={<AuthCallback />} />
+
       <Route path="/app" element={<AppShell />}>
         <Route index element={<Dashboard />} />
         <Route path="transactions" element={<Transactions />} />
@@ -27,8 +31,11 @@ export default function App() {
         <Route path="settings" element={<Settings />} />
         <Route path="admin" element={<AdminDashboard />} />
       </Route>
-      <Route path="/verify-otp" element={<VerifyOtp />} />
-      <Route path="*" element={<Unavailable title="Page not found" stage="" />} />
+
+      <Route
+        path="*"
+        element={<Unavailable title="Page not found" stage="" />}
+      />
     </Routes>
   )
 }
