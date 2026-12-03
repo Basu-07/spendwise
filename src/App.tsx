@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom'
+import DemoDashboard from './pages/DemoDashboard'
 import Landing from './pages/Landing'
 import AppShell from './pages/AppShell'
 import Dashboard from './pages/Dashboard'
@@ -17,6 +18,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/demo" element={<DemoDashboard />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
 

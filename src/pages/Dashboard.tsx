@@ -412,7 +412,7 @@ export default function Dashboard() {
                   </div>
                   <p className={`whitespace-nowrap text-sm font-bold ${item.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink'}`}>
                     {item.type === 'income' ? '+' : '−'}
-                    {formatINR(Number(item.amount_paise) / 100)}
+                    {formatINR(Number(item.amount_paise))}
                   </p>
                 </motion.div>
               ))}

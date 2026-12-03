@@ -87,11 +87,11 @@ export default function Landing() {
               Start tracking free
             </Link>
             <Link
-              to="/login"
-              className="btn btn-ghost flex w-full items-center justify-center text-center sm:w-auto"
-            >
-              Explore the dashboard
-            </Link>
+               to="/demo"
+               className="btn btn-ghost flex w-full items-center justify-center text-center sm:w-auto"
+                  >
+                Explore the dashboard
+             </Link>
           </div>
         </div>
         <motion.div
