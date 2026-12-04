@@ -575,7 +575,7 @@ export default function Transactions() {
                   </div>
 
                   <div className="min-w-0 shrink-0 text-right">
-                    <p className={`whitespace-nowrap text-sm font-semibold ${transaction.type === 'income' ? 'text-emerald' : 'text-violet'
+                    <p className={`whitespace-nowrap text-sm font-semibold ${transaction.type === 'income' ? 'text-emerald' : 'text-red-600'
                       }`}>
                       {transaction.type === 'income' ? '+' : '−'}
                       {formatINR(transaction.amount_paise)}
